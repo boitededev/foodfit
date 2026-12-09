@@ -1,0 +1,25 @@
+# /etc/systemd/system/fitfood.service
+# L'appli écoute en HTTP sur 127.0.0.1 : seul le tunnel, sur la même machine, la joint.
+[Unit]
+Description=FitFood
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=fitfood
+Group=fitfood
+# .env et data/ sont lus dans ce dossier (page et fichiers statiques sont dans le binaire).
+WorkingDirectory=/opt/fitfood
+ExecStart=/opt/fitfood/fitfood
+Restart=on-failure
+RestartSec=3
+
+# Durcissement : seul data/ est accessible en écriture.
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+ReadWritePaths=/opt/fitfood/data
+
+[Install]
+WantedBy=multi-user.target

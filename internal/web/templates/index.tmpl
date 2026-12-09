@@ -1,0 +1,361 @@
+<!doctype html>
+<html lang="fr">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <title>FitFood</title>
+    <meta name="description" content="Suivi des calories consommées et dépensées, avec objectif de déficit." />
+    <meta name="theme-color" content="#d4d8d0" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#1d201a" media="(prefers-color-scheme: dark)" />
+    <meta name="color-scheme" content="light dark" />
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <link rel="icon" type="image/png" href="/static/icons/icon-192.png" />
+    <link rel="apple-touch-icon" href="/static/icons/apple-touch-icon.png" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+    <script type="importmap">
+      {
+        "imports": {
+          "@hotwired/stimulus": "https://cdn.jsdelivr.net/npm/@hotwired/stimulus@3.2.1/dist/stimulus.js"
+        }
+      }
+    </script>
+    <script type="module" src="/static/js/app.js"></script>
+    <link rel="stylesheet" href="/static/css/app.css" />
+    <script>
+      // Couleur choisie appliquée avant l'affichage, pour éviter un flash de la couleur par défaut.
+      try {
+        const a = JSON.parse(localStorage.getItem("fitfood:accent"));
+        if (a?.hex) {
+          const root = document.documentElement.style;
+          root.setProperty("--accent-base", a.hex);
+          root.setProperty("--on-accent-base", a.on);
+          if (a.tint) root.setProperty("--tint", a.tint);
+          if (a.bar) {
+            document.querySelector('meta[name="theme-color"][media*="light"]').content = a.bar.light;
+            document.querySelector('meta[name="theme-color"][media*="dark"]').content = a.bar.dark;
+          }
+        }
+      } catch {}
+    </script>
+  </head>
+  <body>
+    <main class="app" data-controller="tracker" data-view="bilan">
+      <!-- Écran de connexion (seulement si Google est configuré et personne n'est connecté) -->
+      <section class="welcome" data-tracker-target="welcome" hidden aria-labelledby="welcome-title">
+        <p class="brand">FitFood</p>
+        <h1 id="welcome-title">Connecte-toi avec ton compte Google</h1>
+        <p class="meta">Chacun a son compte : ta dépense vient de ton Google Health, ton journal reste sur ce téléphone.</p>
+        <a href="/auth/google/login" class="btn btn-primary btn-block">Se connecter avec Google</a>
+      </section>
+
+      <header class="top">
+        <p class="brand">FitFood <span class="offline" data-tracker-target="offline" hidden>Hors ligne</span></p>
+        <p class="account" data-tracker-target="account" hidden>
+          <span class="account-name" data-tracker-target="accountName"></span>
+          <button type="button" class="link" data-action="tracker#logout">Se déconnecter</button>
+        </p>
+        <nav class="days" aria-label="Choix du jour">
+          <button type="button" class="day-step" data-action="tracker#prev" aria-label="Jour précédent">‹</button>
+          <button type="button" class="day-label" data-action="tracker#goToday" data-tracker-target="dateLabel" title="Revenir à aujourd'hui"></button>
+          <button type="button" class="day-step" data-action="tracker#next" data-tracker-target="nextDay" aria-label="Jour suivant">›</button>
+        </nav>
+      </header>
+
+      <!-- Bilan -->
+      <section class="pane bilan" data-pane="bilan" aria-labelledby="bilan-title">
+        <div class="pane-head">
+          <h1 id="bilan-title">Bilan</h1>
+          <div class="google">
+            <a href="/auth/google/login" class="btn btn-quiet btn-sm" data-tracker-target="googleConnect" hidden>Reconnecter Google Health</a>
+            <span class="google-on" data-tracker-target="googleConnected" hidden>
+              <span class="sync"><span class="sync-dot" aria-hidden="true"></span>Google Health</span>
+              <button type="button" class="link" data-action="tracker#refresh" data-tracker-target="refreshButton">Actualiser</button>
+            </span>
+            <span class="meta" data-tracker-target="googleUnavailable" hidden>Google Health non configuré</span>
+          </div>
+        </div>
+
+        <figure class="scale" aria-hidden="true">
+          <svg viewBox="0 30 320 140" role="presentation">
+            <!-- ombre au sol -->
+            <ellipse cx="160" cy="163" rx="70" ry="4" class="sc-shadow" />
+
+            <!-- socle à deux gradins, sur quatre petits pieds -->
+            <rect x="104" y="160" width="6" height="3" rx="1" class="sc-base" />
+            <rect x="210" y="160" width="6" height="3" rx="1" class="sc-base" />
+            <rect x="100" y="151" width="120" height="10" rx="3" class="sc-base" />
+            <rect x="116" y="144" width="88" height="8" rx="3" class="sc-plinth" />
+            <path d="M104 153.5 H216" class="sc-shine" />
+            <path d="M120 146.5 H200" class="sc-shine" />
+
+            <!-- colonne effilée avec bagues -->
+            <path d="M156 74 H164 L170 144 H150 Z" class="sc-post" />
+            <path d="M158.5 78 L154 140" class="sc-shine" />
+            <rect x="150.5" y="96" width="19" height="5" rx="2.5" class="sc-collar" />
+            <rect x="148" y="134" width="24" height="6" rx="3" class="sc-collar" />
+
+            <!-- cadran gradué derrière le pivot -->
+            <path d="M160 69 L149.9 44 A27 27 0 0 1 170.1 44 Z" class="sc-dial" />
+            <path d="M153.38 45.93 L154.76 50.74 M156.66 45.23 L157.36 50.18 M163.34 45.23 L162.64 50.18 M166.62 45.93 L165.24 50.74" class="sc-tick" />
+            <path d="M160 45 V52" class="sc-tick sc-tick-mid" />
+
+            <!-- fléau, aiguille et pivot : tournent ensemble -->
+            <g class="sc-beam" data-tracker-target="beam">
+              <path d="M160 69 L160 41" class="sc-needle" />
+              <circle cx="160" cy="41" r="1.8" class="sc-needle-tip" />
+              <path d="M40 67.5 Q160 63 280 67.5 V70.5 Q160 75 40 70.5 Z" class="sc-bar" />
+              <path d="M48 67.6 Q160 64.4 272 67.6" class="sc-bar-shine" />
+              <circle cx="43" cy="69" r="3.5" class="sc-cap" />
+              <circle cx="277" cy="69" r="3.5" class="sc-cap" />
+              <circle cx="160" cy="69" r="8" class="sc-pivot" />
+              <circle cx="160" cy="69" r="2.5" class="sc-pivot-pin" />
+            </g>
+
+            <!-- plateau gauche : mangé -->
+            <g class="sc-pan" data-tracker-target="panLeft">
+              <path d="M43 76 L14 118 M43 76 L43 116 M43 76 L72 118" class="sc-string" />
+              <circle cx="43" cy="74" r="2.5" class="sc-ring" />
+              <!-- cerises -->
+              <path d="M18 110 Q20 100 26 97 Q25 104 27 111" class="sc-stem" />
+              <circle cx="18" cy="112" r="4" class="sc-fruit" />
+              <circle cx="27" cy="113" r="4" class="sc-fruit" />
+              <circle cx="16.8" cy="110.6" r="1" class="sc-highlight" />
+              <!-- pomme -->
+              <circle cx="38" cy="106" r="11" class="sc-fruit" />
+              <path d="M38 95 q2 -6 8 -7" class="sc-stem" />
+              <path d="M42 93 q8 -6 12 0 q-6 5 -12 0 Z" class="sc-leaf" />
+              <ellipse cx="33.5" cy="101.5" rx="2.6" ry="3.8" transform="rotate(30 33.5 101.5)" class="sc-highlight" />
+              <!-- pain -->
+              <ellipse cx="59" cy="112" rx="11" ry="6.5" class="sc-bread" />
+              <path d="M54 108.5 l3 4 M59 107.5 l3 4 M64 108.5 l2.5 3.5" class="sc-score" />
+              <!-- coupe -->
+              <path d="M6 118 H80 Q76 135 43 135 Q10 135 6 118 Z" class="sc-dish" />
+              <path d="M10 121.5 Q43 125 76 121.5" class="sc-shine" />
+            </g>
+
+            <!-- plateau droit : dépensé -->
+            <g class="sc-pan" data-tracker-target="panRight">
+              <path d="M277 76 L248 118 M277 76 L277 116 M277 76 L306 118" class="sc-string" />
+              <circle cx="277" cy="74" r="2.5" class="sc-ring" />
+              <!-- haltère -->
+              <rect x="256" y="104" width="6" height="14" rx="2" class="sc-weight" />
+              <rect x="263" y="101" width="6" height="17" rx="2" class="sc-weight" />
+              <rect x="269" y="109" width="16" height="4" rx="2" class="sc-weight" />
+              <rect x="285" y="101" width="6" height="17" rx="2" class="sc-weight" />
+              <rect x="292" y="104" width="6" height="14" rx="2" class="sc-weight" />
+              <path d="M265 103.5 V115 M287 103.5 V115" class="sc-weight-shine" />
+              <!-- coupe -->
+              <path d="M240 118 H314 Q310 135 277 135 Q244 135 240 118 Z" class="sc-dish" />
+              <path d="M244 121.5 Q277 125 310 121.5" class="sc-shine" />
+            </g>
+          </svg>
+          <figcaption class="scale-legend"><span>Mangé</span><span>Dépensé</span></figcaption>
+        </figure>
+
+        <dl class="stats">
+          <div class="stat">
+            <dt>Consommé</dt>
+            <dd class="figure" data-tracker-target="consumed">—</dd>
+          </div>
+          <div class="stat">
+            <dt data-tracker-target="burnedLabel">Dépensé</dt>
+            <dd class="figure" data-tracker-target="burned">—</dd>
+            <dd class="meta" data-tracker-target="burnedHint"></dd>
+          </div>
+          <div class="stat">
+            <dt data-tracker-target="deficitLabel">Déficit</dt>
+            <dd class="figure" data-tracker-target="deficit">—</dd>
+            <dd class="meta" data-tracker-target="deficitHint"></dd>
+          </div>
+          <div class="stat">
+            <dt data-tracker-target="remainingLabel">Reste à manger</dt>
+            <dd class="figure" data-tracker-target="remaining">—</dd>
+            <dd class="meta" data-tracker-target="remainingHint"></dd>
+          </div>
+        </dl>
+
+        <div class="beam-track">
+          <progress max="100" value="0" data-tracker-target="progress" aria-label="Déficit atteint par rapport à l'objectif"></progress>
+          <span class="beam-notch" aria-hidden="true"></span>
+        </div>
+        <p class="error" data-tracker-target="googleError" hidden></p>
+
+        <div class="settings">
+          <div class="field">
+            <label for="goal">Objectif de déficit, kcal par jour</label>
+            <input type="number" id="goal" min="0" step="50" inputmode="numeric" enterkeyhint="done" data-tracker-target="goal" data-action="change->tracker#setGoal" />
+          </div>
+          <div class="field" data-tracker-target="manualField">
+            <label for="manual">Dépense du jour, saisie manuelle</label>
+            <input type="number" id="manual" min="0" step="10" inputmode="numeric" enterkeyhint="done" placeholder="2300" data-tracker-target="manual" data-action="change->tracker#setManual" />
+          </div>
+        </div>
+
+        <details class="fold" data-tracker-target="profile">
+          <summary>
+            <span>Mon profil</span>
+            <span class="meta" data-tracker-target="profileSummary">Pour estimer ta dépense sans Google Health</span>
+          </summary>
+          <div class="profile-fields" data-action="change->tracker#setProfile">
+            <div class="field">
+              <label for="weight">Poids, kg</label>
+              <input type="number" id="weight" min="30" max="300" step="0.1" inputmode="decimal" enterkeyhint="next" data-tracker-target="weight" />
+            </div>
+            <div class="field">
+              <label for="height">Taille, cm</label>
+              <input type="number" id="height" min="120" max="230" step="1" inputmode="numeric" enterkeyhint="next" data-tracker-target="height" />
+            </div>
+            <div class="field">
+              <label for="age">Âge, ans</label>
+              <input type="number" id="age" min="15" max="100" step="1" inputmode="numeric" enterkeyhint="done" data-tracker-target="age" />
+            </div>
+            <div class="field">
+              <label for="sex">Sexe</label>
+              <select id="sex" data-tracker-target="sex">
+                <option value="">Choisir</option>
+                <option value="female">Femme</option>
+                <option value="male">Homme</option>
+              </select>
+            </div>
+            <div class="field field-wide">
+              <label for="activity">Activité au quotidien</label>
+              <select id="activity" data-tracker-target="activity">
+                <option value="1.2">Sédentaire, peu ou pas de sport</option>
+                <option value="1.375">Légère, sport 1 à 3 fois par semaine</option>
+                <option value="1.55">Modérée, sport 3 à 5 fois par semaine</option>
+                <option value="1.725">Élevée, sport 6 à 7 fois par semaine</option>
+              </select>
+            </div>
+          </div>
+          <div class="profile-result" data-tracker-target="profileResult" aria-live="polite"></div>
+        </details>
+
+        <details class="fold" data-controller="theme">
+          <summary>
+            <span>Couleur de l'appli</span>
+            <span class="meta" data-theme-target="current">Rouille</span>
+          </summary>
+          <fieldset class="swatches" data-action="change->theme#pick">
+            <legend class="sr-only">Couleur d'accent</legend>
+            <label class="swatch" style="--c: #b4502c"><input type="radio" name="accent" value="#b4502c" data-name="Rouille" data-tint="#7f9a6e" /><span class="swatch-dot"></span>Rouille</label>
+            <label class="swatch" style="--c: #2f5f8a"><input type="radio" name="accent" value="#2f5f8a" data-name="Bleu" /><span class="swatch-dot"></span>Bleu</label>
+            <label class="swatch" style="--c: #3a6b44"><input type="radio" name="accent" value="#3a6b44" data-name="Vert" /><span class="swatch-dot"></span>Vert</label>
+            <label class="swatch" style="--c: #b0303a"><input type="radio" name="accent" value="#b0303a" data-name="Rouge" /><span class="swatch-dot"></span>Rouge</label>
+            <label class="swatch" style="--c: #6a4c93"><input type="radio" name="accent" value="#6a4c93" data-name="Violet" /><span class="swatch-dot"></span>Violet</label>
+            <label class="swatch" data-theme-target="customSwatch" style="--c: #c08a2a">
+              <input type="radio" name="accent" value="custom" data-name="Personnalisée" data-theme-target="customRadio" />
+              <input type="color" value="#c08a2a" aria-label="Choisir une couleur" data-theme-target="picker" data-action="input->theme#custom click->theme#selectCustom" />
+              Autre
+            </label>
+          </fieldset>
+        </details>
+      </section>
+
+      <div class="side">
+        <!-- Ajout d'un aliment -->
+        <section class="pane" data-pane="add" data-controller="food" aria-labelledby="ajout-title">
+          <h2 id="ajout-title">Ajouter un aliment</h2>
+          <form class="search" data-action="submit->food#submit">
+            <label for="query" class="sr-only">Code-barre ou nom du produit</label>
+            <input type="search" id="query" placeholder="Code-barre ou nom" autocomplete="off" enterkeyhint="search" data-food-target="query" />
+            <button type="submit" class="btn btn-quiet" data-food-target="searchButton">Rechercher</button>
+            <button type="button" class="btn btn-quiet" data-food-target="scanButton" data-action="food#scan">Scanner</button>
+          </form>
+          <p class="status" data-food-target="status" aria-live="polite"></p>
+
+          <form class="detail" data-food-target="detail" data-action="submit->food#add" hidden>
+            <div class="detail-head">
+              <img class="thumb" alt="" data-food-target="image" />
+              <div class="detail-name">
+                <p class="name" data-food-target="name"></p>
+                <p class="meta"><span data-food-target="brand"></span> <span data-food-target="per100"></span></p>
+              </div>
+            </div>
+            <div class="detail-fields">
+              <div class="field">
+                <label for="grams">Quantité en g</label>
+                <input type="number" id="grams" min="1" step="1" inputmode="decimal" enterkeyhint="done" required data-food-target="grams" data-action="input->food#updatePreview" />
+              </div>
+              <div class="field">
+                <label for="meal">Repas</label>
+                <select id="meal" data-food-target="meal"></select>
+              </div>
+            </div>
+            <div class="detail-foot">
+              <span class="figure figure-sm" data-food-target="preview"></span>
+              <div class="actions">
+                <button type="button" class="btn btn-ghost" data-action="food#cancel">Annuler</button>
+                <button type="submit" class="btn btn-primary">Ajouter</button>
+              </div>
+            </div>
+          </form>
+
+          <ul class="list" data-food-target="results"></ul>
+
+          <div class="recent" data-food-target="recent" hidden>
+            <h3>Récents</h3>
+            <ul class="list"></ul>
+          </div>
+
+          <dialog class="scan" data-food-target="scanDialog" data-action="close->food#stopScan">
+            <video data-food-target="video" playsinline muted></video>
+            <p>Vise le code-barre du produit</p>
+            <button type="button" class="btn btn-quiet btn-block" data-action="food#stopScan">Fermer</button>
+          </dialog>
+        </section>
+
+        <!-- Journal -->
+        <section class="pane" data-pane="journal" aria-labelledby="journal-title">
+          <h2 id="journal-title">Journal</h2>
+          <div class="empty" data-tracker-target="empty">
+            <svg viewBox="0 0 120 72" aria-hidden="true">
+              <ellipse cx="60" cy="62" rx="40" ry="4" class="em-shadow" />
+              <path d="M18 30 H102 Q100 58 60 58 Q20 58 18 30 Z" class="em-bowl" />
+              <path d="M18 30 H102" class="em-rim" />
+              <path d="M84 8 L66 34" class="em-spoon" />
+              <ellipse cx="88" cy="6" rx="5" ry="3.5" transform="rotate(-55 88 6)" class="em-spoon-head" />
+            </svg>
+            <p>Rien de noté pour ce jour</p>
+            <button type="button" class="btn btn-quiet btn-sm empty-cta" data-action="tracker#show" data-tracker-view-param="add">Ajouter un aliment</button>
+          </div>
+          <div data-tracker-target="journal"></div>
+        </section>
+      </div>
+
+      <!-- Onglets (mobile uniquement) -->
+      <nav class="tabbar" aria-label="Sections">
+        <button type="button" class="tab" data-tracker-target="tab" data-action="tracker#show" data-tracker-view-param="bilan" aria-current="page">Bilan</button>
+        <button type="button" class="tab" data-tracker-target="tab" data-action="tracker#show" data-tracker-view-param="add">Ajouter</button>
+        <button type="button" class="tab" data-tracker-target="tab" data-action="tracker#show" data-tracker-view-param="journal">Journal <span class="tab-count" data-tracker-target="journalCount" hidden></span></button>
+      </nav>
+    </main>
+
+    <div id="toasts" class="toasts" aria-live="polite"></div>
+
+    <template id="food-item">
+      <li><button type="button" class="row-btn">
+        <img alt="" loading="lazy" />
+        <span class="row-text"><span class="name" data-name></span><span class="meta" data-meta></span></span>
+        <span class="row-add" aria-hidden="true">+</span>
+      </button></li>
+    </template>
+    <template id="meal-group">
+      <div class="meal">
+        <div class="meal-head">
+          <h3 data-label></h3>
+          <span class="num" data-total></span>
+        </div>
+        <ul class="list"></ul>
+      </div>
+    </template>
+    <template id="entry-row">
+      <li class="entry">
+        <span class="row-text"><span class="name" data-name></span><span class="meta" data-meta></span></span>
+        <span class="num" data-kcal></span>
+        <button type="button" class="link link-danger">Supprimer</button>
+      </li>
+    </template>
+  </body>
+</html>

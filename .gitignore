@@ -1,0 +1,8 @@
+tmp/
+data/
+certs/
+.env
+.env.*
+!.env.example
+.claude/settings.local.json
+/fitfood
