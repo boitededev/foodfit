@@ -25,7 +25,7 @@ type Config struct {
 	GoogleClientID     string
 	GoogleClientSecret string
 	GoogleRedirectURL  string
-	// DataDir contient users/ (un fichier par compte) et session_secret.
+	// DataDir contient users/ (un fichier par compte), sync/ (données synchronisées) et session_secret.
 	DataDir       string
 	SessionSecret string
 	// AllowedEmails : adresses séparées par des virgules ; vide = tout testeur de l'appli Google.
@@ -36,6 +36,7 @@ type Server struct {
 	off      *off.Client
 	google   *googlehealth.Client
 	sessions *sessions
+	sync     *syncStore
 	allowed  allowList
 	page     *template.Template
 	etags    map[string]string
@@ -54,6 +55,7 @@ func New(cfg Config) (*Server, error) {
 		off:      off.New(),
 		google:   googlehealth.New(cfg.GoogleClientID, cfg.GoogleClientSecret, cfg.GoogleRedirectURL, filepath.Join(cfg.DataDir, "users")),
 		sessions: newSessions(cfg.SessionSecret, cfg.DataDir),
+		sync:     &syncStore{dir: filepath.Join(cfg.DataDir, "sync")},
 		allowed:  newAllowList(cfg.AllowedEmails),
 		page:     page,
 		etags:    etags,
@@ -79,6 +81,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /api/food/ean/{ean}", s.withUser(s.foodByEAN))
 	mux.HandleFunc("GET /api/food/search", s.withUser(s.foodSearch))
 
+	mux.HandleFunc("POST /api/sync", s.withUser(s.syncData))
 	mux.HandleFunc("GET /api/health/status", s.healthStatus)
 	mux.HandleFunc("GET /api/health/calories", s.withUser(s.healthCalories))
 	mux.HandleFunc("GET /auth/google/login", s.googleLogin)
