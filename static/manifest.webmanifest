@@ -2,13 +2,13 @@
   "id": "/",
   "name": "FitFood",
   "short_name": "FitFood",
-  "description": "Suivi des calories consommées et dépensées, avec objectif de déficit.",
+  "description": "Suivi calorique, macros et déficit avec Google Health.",
   "lang": "fr",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",
-  "background_color": "#d4d8d0",
-  "theme_color": "#d4d8d0",
+  "background_color": "#f6faf8",
+  "theme_color": "#f6faf8",
   "icons": [
     {
       "src": "/static/icons/icon-192.png",
@@ -30,9 +30,5 @@
     }
   ],
   "orientation": "portrait",
-  "categories": [
-    "health",
-    "food",
-    "fitness"
-  ]
+  "categories": ["health", "food", "fitness"]
 }

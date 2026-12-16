@@ -1,0 +1,24 @@
+# Production sur sd-151128 : joignable uniquement par cloudflared, via le réseau Docker « tunnel ».
+# Route Cloudflare (Zero Trust > Networks > Tunnels) : hostname public → http://fitfood:8090
+# Mise à jour : git pull && docker compose up -d --build
+services:
+  fitfood:
+    build: .
+    image: fitfood:latest
+    user: 1000:1000 # propriétaire de ./data
+    restart: unless-stopped
+    env_file: .env # secrets Google, ALLOWED_EMAILS (voir deploy/env.production.example)
+    environment:
+      ADDR: ":8090"
+      DATA_DIR: /data
+    volumes:
+      - ./data:/data
+    read_only: true
+    networks:
+      tunnel:
+        aliases:
+          - fitfood
+
+networks:
+  tunnel:
+    external: true

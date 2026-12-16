@@ -1,0 +1,9 @@
+.git
+.claude
+target
+data
+tmp
+certs
+.env
+.env.*
+fitfood
